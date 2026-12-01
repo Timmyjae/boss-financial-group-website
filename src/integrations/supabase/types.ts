@@ -16,6 +16,8 @@ export type Database = {
     Tables: {
       contact_submissions: {
         Row: {
+          budget_range: string | null
+          company: string | null
           created_at: string
           email: string
           full_name: string
@@ -24,9 +26,13 @@ export type Database = {
           notification_sent_at: string | null
           notification_status: string
           notify_token: string | null
+          project_type: string | null
           subject: string | null
         }
+        ComputedFields: never
         Insert: {
+          budget_range?: string | null
+          company?: string | null
           created_at?: string
           email: string
           full_name: string
@@ -35,9 +41,12 @@ export type Database = {
           notification_sent_at?: string | null
           notification_status?: string
           notify_token?: string | null
+          project_type?: string | null
           subject?: string | null
         }
         Update: {
+          budget_range?: string | null
+          company?: string | null
           created_at?: string
           email?: string
           full_name?: string
@@ -46,6 +55,7 @@ export type Database = {
           notification_sent_at?: string | null
           notification_status?: string
           notify_token?: string | null
+          project_type?: string | null
           subject?: string | null
         }
         Relationships: []

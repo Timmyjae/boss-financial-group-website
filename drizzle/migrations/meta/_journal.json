@@ -8,6 +8,13 @@
       "when": 1795773405558,
       "tag": "0000_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796132002881,
+      "tag": "0001_add_contact_company_project_budget",
+      "breakpoints": true
     }
   ]
 }
