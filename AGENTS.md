@@ -35,3 +35,5 @@ use the editor.
 - Deployment target is Netlify: `netlify()` plugin and disabled Cloudflare packaging apply only when `process.env.NETLIFY` is set, so the Lovable preview stays unchanged.
 - A leader without an approved photo renders an initials monogram; adding `photo`/`photoAlt` in `leaders.ts` is the only change needed later.
 - Service detail copy is keyed by the existing service slugs separately from Home summaries; this preserves reviewed Home content while keeping cross-page anchors stable.
+- Contact enquiries are saved and status-marked with the publishable key only: insert-only RLS plus the `mark_contact_notification` function gated by a one-time server-generated token. Lovable Cloud's service role key cannot be exported to Netlify, so no admin key is used.
+- Contact email goes straight to the Resend API with `RESEND_API_KEY`, `NOTIFY_TO_EMAIL`, optional `NOTIFY_FROM_EMAIL`; missing config records `not_configured` and never blocks the save.

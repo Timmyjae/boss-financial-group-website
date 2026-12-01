@@ -250,8 +250,8 @@ export const contactPage = {
   sending: "Sending…",
   savedTitle: "Thank you — your message has been received.",
   savedBody: "A member of our team will be in touch.",
-  notConnectedTitle: "Your message has not been sent yet.",
-  notConnectedBody:
-    "Online enquiries are not switched on yet. Please call or email us directly using the details on this page.",
+  errorTitle: "Your message could not be sent.",
+  errorBody: "Something went wrong on our side and your message was not saved. Please try again, or call or email us directly.",
+  tryAgain: "Try again",
   again: "Write another message",
 } as const;

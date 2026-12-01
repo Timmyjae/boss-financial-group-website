@@ -8,7 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { company, contactPage } from "@/content/site";
-import { contactSchema, submitContact, type ContactInput } from "@/lib/contact-schema";
+import { useServerFn } from "@tanstack/react-start";
+import { contactSchema, type ContactInput } from "@/lib/contact-schema";
+import { submitContact } from "@/lib/contact.functions";
 
 export const Route = createFileRoute("/contact")({
   head: () => ({
@@ -24,7 +26,7 @@ export const Route = createFileRoute("/contact")({
   component: ContactPage,
 });
 
-type Result = "saved" | "not_connected" | null;
+type Result = "saved" | "error" | null;
 
 function Field({ id, label, required, error, children }: { id: string; label: string; required?: boolean | undefined; error?: string | undefined; children: React.ReactNode }) {
   return (
@@ -40,15 +42,22 @@ function Field({ id, label, required, error, children }: { id: string; label: st
 
 function ContactPage() {
   const [result, setResult] = useState<Result>(null);
+  const [website, setWebsite] = useState("");
+  const send = useServerFn(submitContact);
   const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<ContactInput>({
     resolver: zodResolver(contactSchema),
     defaultValues: { name: "", email: "", subject: "", message: "" },
   });
 
   const onSubmit = async (values: ContactInput) => {
-    const res = await submitContact(values);
-    if (res.status === "saved") reset();
-    setResult(res.status);
+    let status: "saved" | "error" = "error";
+    try {
+      status = (await send({ data: { ...values, website } })).status;
+    } catch {
+      status = "error";
+    }
+    if (status === "saved") reset();
+    setResult(status);
   };
 
   const a = (name: keyof ContactInput) => ({
@@ -76,13 +85,17 @@ function ContactPage() {
               <div role="status" className="mt-8 flex gap-4 border-l-2 border-gold pl-6">
                 {result === "saved" ? <CheckCircle2 className="mt-1 h-6 w-6 shrink-0 text-gold" aria-hidden="true" /> : <AlertCircle className="mt-1 h-6 w-6 shrink-0 text-gold" aria-hidden="true" />}
                 <div>
-                  <p className="font-serif text-xl text-navy">{result === "saved" ? contactPage.savedTitle : contactPage.notConnectedTitle}</p>
-                  <p className="mt-2 text-muted-foreground">{result === "saved" ? contactPage.savedBody : contactPage.notConnectedBody}</p>
-                  <Button variant="outline-navy" className="mt-6" onClick={() => setResult(null)}>{contactPage.again}</Button>
+                  <p className="font-serif text-xl text-navy">{result === "saved" ? contactPage.savedTitle : contactPage.errorTitle}</p>
+                  <p className="mt-2 text-muted-foreground">{result === "saved" ? contactPage.savedBody : contactPage.errorBody}</p>
+                  <Button variant="outline-navy" className="mt-6" onClick={() => setResult(null)}>{result === "saved" ? contactPage.again : contactPage.tryAgain}</Button>
                 </div>
               </div>
             ) : (
-              <form noValidate onSubmit={handleSubmit(onSubmit)} className="mt-8 grid gap-6">
+              <form noValidate onSubmit={handleSubmit(onSubmit)} className="relative mt-8 grid gap-6">
+                <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+                  <label htmlFor="website">Website</label>
+                  <input id="website" name="website" type="text" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
+                </div>
                 <div className="grid gap-6 sm:grid-cols-2">
                   <Field id="name" label="Full Name" required error={errors.name?.message}>
                     <Input id="name" autoComplete="name" maxLength={100} {...a("name")} {...register("name")} />
