@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Mail, MapPin, Phone, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { company, contactPage } from "@/content/site";
 import { useServerFn } from "@tanstack/react-start";
 import { contactSchema, type ContactInput } from "@/lib/contact-schema";
@@ -44,9 +45,9 @@ function ContactPage() {
   const [result, setResult] = useState<Result>(null);
   const [website, setWebsite] = useState("");
   const send = useServerFn(submitContact);
-  const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<ContactInput>({
+  const { register, control, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<ContactInput>({
     resolver: zodResolver(contactSchema),
-    defaultValues: { name: "", email: "", subject: "", message: "" },
+    defaultValues: { name: "", email: "", company: "", projectType: "", budgetRange: "", message: "" },
   });
 
   const onSubmit = async (values: ContactInput) => {
@@ -97,17 +98,38 @@ function ContactPage() {
                   <input id="website" name="website" type="text" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
                 </div>
                 <div className="grid gap-6 sm:grid-cols-2">
-                  <Field id="name" label="Full Name" required error={errors.name?.message}>
+                  <Field id="name" label={contactPage.fields.name} required error={errors.name?.message}>
                     <Input id="name" autoComplete="name" maxLength={100} {...a("name")} {...register("name")} />
                   </Field>
-                  <Field id="email" label="Email Address" required error={errors.email?.message}>
+                  <Field id="email" label={contactPage.fields.email} required error={errors.email?.message}>
                     <Input id="email" type="email" autoComplete="email" maxLength={255} {...a("email")} {...register("email")} />
                   </Field>
                 </div>
-                <Field id="subject" label="Subject" error={errors.subject?.message}>
-                  <Input id="subject" maxLength={150} {...a("subject")} {...register("subject")} />
+                <Field id="company" label={contactPage.fields.company} required error={errors.company?.message}>
+                  <Input id="company" autoComplete="organization" maxLength={150} {...a("company")} {...register("company")} />
                 </Field>
-                <Field id="message" label="Message" required error={errors.message?.message}>
+                <div className="grid min-w-0 gap-6 sm:grid-cols-2">
+                  <Field id="projectType" label={contactPage.fields.projectType} required error={errors.projectType?.message}>
+                    <Controller name="projectType" control={control} render={({ field }) => (
+                      <Select value={field.value} onValueChange={field.onChange}>
+                        <SelectTrigger id="projectType" ref={field.ref} onBlur={field.onBlur} {...a("projectType")} className="h-11 min-w-0"><SelectValue placeholder={contactPage.projectPlaceholder} /></SelectTrigger>
+                        <SelectContent>{contactPage.projectTypes.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}</SelectContent>
+                      </Select>
+                    )} />
+                  </Field>
+                  <Field id="budgetRange" label={contactPage.fields.budgetRange} error={errors.budgetRange?.message}>
+                    <Controller name="budgetRange" control={control} render={({ field }) => (
+                      <Select value={field.value || "unanswered"} onValueChange={(value) => field.onChange(value === "unanswered" ? "" : value)}>
+                        <SelectTrigger id="budgetRange" ref={field.ref} onBlur={field.onBlur} {...a("budgetRange")} className="h-11 min-w-0"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="unanswered">{contactPage.budgetPlaceholder}</SelectItem>
+                          {contactPage.budgetRanges.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    )} />
+                  </Field>
+                </div>
+                <Field id="message" label={contactPage.fields.message} required error={errors.message?.message}>
                   <Textarea id="message" rows={6} maxLength={2000} {...a("message")} {...register("message")} />
                 </Field>
                 <div>

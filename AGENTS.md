@@ -37,3 +37,4 @@ use the editor.
 - Service detail copy is keyed by the existing service slugs separately from Home summaries; this preserves reviewed Home content while keeping cross-page anchors stable.
 - Contact enquiries are saved and status-marked with the publishable key only: insert-only RLS plus the `mark_contact_notification` function gated by a one-time server-generated token. Lovable Cloud's service role key cannot be exported to Netlify, so no admin key is used.
 - Contact email goes straight to the Resend API with `RESEND_API_KEY`, `NOTIFY_TO_EMAIL`, optional `NOTIFY_FROM_EMAIL`; missing config records `not_configured` and never blocks the save.
+- Contact dropdown choices live in site content and are validated by the shared schema; additive nullable database columns preserve historical enquiries and compatibility with older deployments.

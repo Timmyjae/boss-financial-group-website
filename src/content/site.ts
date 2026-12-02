@@ -245,6 +245,11 @@ export const contactPage = {
   intro:
     "Whether you are a business owner or a referral partner, we would welcome a conversation about where your business is today and where you want it to go.",
   formTitle: "Send us a message",
+  fields: { name: "Name", email: "Email", company: "Company", projectType: "Project type", budgetRange: "Budget range", message: "Message" },
+  projectPlaceholder: "Select a project type",
+  budgetPlaceholder: "Leave unanswered",
+  projectTypes: ["CRM Implementation", "AI & Workflow Automation", "monday.com Development", "Airtable Systems", "AI Content Creation", "Digital Operations", "Other"],
+  budgetRanges: ["Under $5,000", "$5,000–$10,000", "$10,000–$25,000", "$25,000–$50,000", "$50,000+"],
   detailsTitle: "Contact details",
   submit: "Send Message",
   sending: "Sending…",

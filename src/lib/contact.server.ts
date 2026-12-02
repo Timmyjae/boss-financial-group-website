@@ -30,18 +30,24 @@ function publicClient() {
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
 
+export function notificationContent(input: ContactInput) {
+  const budget = input.budgetRange || "Not provided";
+  const html = `<h2>New website enquiry</h2>
+<p><strong>Name:</strong> ${esc(input.name)}</p>
+<p><strong>Email:</strong> ${esc(input.email)}</p>
+<p><strong>Company:</strong> ${esc(input.company)}</p>
+<p><strong>Project type:</strong> ${esc(input.projectType)}</p>
+<p><strong>Budget range:</strong> ${esc(budget)}</p>
+<p><strong>Message:</strong></p><p style="white-space:pre-wrap">${esc(input.message)}</p>`;
+  const text = `New website enquiry\n\nName: ${input.name}\nEmail: ${input.email}\nCompany: ${input.company}\nProject type: ${input.projectType}\nBudget range: ${budget}\n\nMessage:\n${input.message}`;
+  return { subject: `Website enquiry: ${input.projectType}`, html, text };
+}
+
 export async function sendNotification(input: ContactInput, timeoutMs = 10_000): Promise<NotificationStatus> {
   const apiKey = env("RESEND_API_KEY");
   const to = env("NOTIFY_TO_EMAIL");
   const from = env("NOTIFY_FROM_EMAIL") ?? "BOSS Website <onboarding@resend.dev>";
   if (!apiKey || !to) return "not_configured";
-  const subject = input.subject ? input.subject : "(no subject)";
-  const html = `<h2>New website enquiry</h2>
-<p><strong>Name:</strong> ${esc(input.name)}</p>
-<p><strong>Email:</strong> ${esc(input.email)}</p>
-<p><strong>Subject:</strong> ${esc(subject)}</p>
-<p><strong>Message:</strong></p><p style="white-space:pre-wrap">${esc(input.message)}</p>`;
-  const text = `New website enquiry\n\nName: ${input.name}\nEmail: ${input.email}\nSubject: ${subject}\n\nMessage:\n${input.message}`;
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -50,9 +56,7 @@ export async function sendNotification(input: ContactInput, timeoutMs = 10_000):
         from,
         to: to.split(",").map((s) => s.trim()).filter(Boolean),
         reply_to: input.email,
-        subject: `Website enquiry: ${subject}`,
-        html,
-        text,
+        ...notificationContent(input),
       }),
       signal: AbortSignal.timeout(timeoutMs),
     });
@@ -83,7 +87,9 @@ export async function saveEnquiry(input: ContactInput): Promise<{ saved: boolean
     notify_token: token,
     full_name: input.name,
     email: input.email,
-    subject: input.subject ? input.subject : null,
+    company: input.company,
+    project_type: input.projectType,
+    budget_range: input.budgetRange || null,
     message: input.message,
   });
   if (error) {
