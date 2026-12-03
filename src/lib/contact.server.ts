@@ -43,15 +43,26 @@ export function notificationContent(input: ContactInput) {
   return { subject: `Website enquiry: ${input.projectType}`, html, text };
 }
 
-export async function sendNotification(input: ContactInput, timeoutMs = 10_000): Promise<NotificationStatus> {
+const GATEWAY_URL = "https://connector-gateway.lovable.dev/resend";
+
+export async function sendNotification(input: ContactInput, timeoutMs = 10_000, submissionId?: string): Promise<NotificationStatus> {
   const apiKey = env("RESEND_API_KEY");
+  const direct = import.meta.env["NETLIFY_DEPLOYMENT"] === "true" || env("NETLIFY") === "true";
+  const gatewayKey = direct ? undefined : env("LOVABLE_API_KEY");
   const to = env("NOTIFY_TO_EMAIL");
   const from = env("NOTIFY_FROM_EMAIL") ?? "BOSS Website <onboarding@resend.dev>";
-  if (!apiKey || !to) return "not_configured";
+  if (!apiKey || !to || (!direct && !gatewayKey)) return "not_configured";
   try {
-    const res = await fetch("https://api.resend.com/emails", {
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (direct) headers["Authorization"] = `Bearer ${apiKey}`;
+    else {
+      headers["Authorization"] = `Bearer ${gatewayKey}`;
+      headers["X-Connection-Api-Key"] = apiKey;
+    }
+    if (submissionId) headers["Idempotency-Key"] = `contact-${submissionId}`;
+    const res = await fetch(`${direct ? "https://api.resend.com" : GATEWAY_URL}/emails`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify({
         from,
         to: to.split(",").map((s) => s.trim()).filter(Boolean),
@@ -61,12 +72,15 @@ export async function sendNotification(input: ContactInput, timeoutMs = 10_000):
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) {
-      console.error(`Resend failed [${res.status}]: ${await res.text()}`);
+      // Never log raw provider bodies: they can contain credentials or enquiry data.
+      console.error(`Contact notification rejected [${res.status}]`);
       return "failed";
     }
-    return "sent";
-  } catch (err) {
-    console.error("Resend request error", err);
+    const response: unknown = await res.json();
+    if (typeof response !== "object" || response === null || !("id" in response) || typeof response.id !== "string") return "failed";
+    return "sent"; // Provider accepted the message; not an inbox-delivery guarantee.
+  } catch {
+    console.error("Contact notification request failed");
     return "failed";
   }
 }
@@ -96,7 +110,7 @@ export async function saveEnquiry(input: ContactInput): Promise<{ saved: boolean
     console.error("Saving enquiry failed", error.message);
     return { saved: false };
   }
-  const notification = await sendNotification(input);
+  const notification = await sendNotification(input, 10_000, id);
   const { error: markError } = await db.rpc("mark_contact_notification", { _id: id, _token: token, _status: notification });
   if (markError) console.error("Recording notification status failed (enquiry stays pending)", markError.message);
   return { saved: true, notification };

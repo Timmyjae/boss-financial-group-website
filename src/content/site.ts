@@ -255,6 +255,7 @@ export const contactPage = {
   sending: "Sending…",
   savedTitle: "Thank you — your message has been received.",
   savedBody: "A member of our team will be in touch.",
+  notificationFailedBody: "Your message has been saved, but the email notification could not be sent. You do not need to submit it again.",
   errorTitle: "Your message could not be sent.",
   errorBody: "Something went wrong on our side and your message was not saved. Please try again, or call or email us directly.",
   tryAgain: "Try again",

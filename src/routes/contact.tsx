@@ -27,7 +27,7 @@ export const Route = createFileRoute("/contact")({
   component: ContactPage,
 });
 
-type Result = "saved" | "error" | null;
+type Result = "saved" | "saved_notification_failed" | "error" | null;
 
 function Field({ id, label, required, error, children }: { id: string; label: string; required?: boolean | undefined; error?: string | undefined; children: React.ReactNode }) {
   return (
@@ -51,13 +51,13 @@ function ContactPage() {
   });
 
   const onSubmit = async (values: ContactInput) => {
-    let status: "saved" | "error" = "error";
+    let status: Exclude<Result, null> = "error";
     try {
       status = (await send({ data: { ...values, website } })).status;
     } catch {
       status = "error";
     }
-    if (status === "saved") reset();
+    if (status !== "error") reset();
     setResult(status);
   };
 
@@ -84,11 +84,11 @@ function ContactPage() {
             <h2 className="text-3xl text-navy">{contactPage.formTitle}</h2>
             {result ? (
               <div role="status" className="mt-8 flex gap-4 border-l-2 border-gold pl-6">
-                {result === "saved" ? <CheckCircle2 className="mt-1 h-6 w-6 shrink-0 text-gold" aria-hidden="true" /> : <AlertCircle className="mt-1 h-6 w-6 shrink-0 text-gold" aria-hidden="true" />}
+                {result !== "error" ? <CheckCircle2 className="mt-1 h-6 w-6 shrink-0 text-gold" aria-hidden="true" /> : <AlertCircle className="mt-1 h-6 w-6 shrink-0 text-gold" aria-hidden="true" />}
                 <div>
-                  <p className="font-serif text-xl text-navy">{result === "saved" ? contactPage.savedTitle : contactPage.errorTitle}</p>
-                  <p className="mt-2 text-muted-foreground">{result === "saved" ? contactPage.savedBody : contactPage.errorBody}</p>
-                  <Button variant="outline-navy" className="mt-6" onClick={() => setResult(null)}>{result === "saved" ? contactPage.again : contactPage.tryAgain}</Button>
+                  <p className="font-serif text-xl text-navy">{result !== "error" ? contactPage.savedTitle : contactPage.errorTitle}</p>
+                  <p className="mt-2 text-muted-foreground">{result === "saved_notification_failed" ? contactPage.notificationFailedBody : result === "saved" ? contactPage.savedBody : contactPage.errorBody}</p>
+                  {result !== "saved_notification_failed" && <Button variant="outline-navy" className="mt-6" onClick={() => setResult(null)}>{result === "saved" ? contactPage.again : contactPage.tryAgain}</Button>}
                 </div>
               </div>
             ) : (

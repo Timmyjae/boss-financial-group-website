@@ -17,6 +17,8 @@ const netlifyPlugins = isNetlify
   : [];
 
 export default defineConfig({
+  // Non-secret build marker: Netlify's runtime need not retain its build environment.
+  vite: { define: { "import.meta.env.NETLIFY_DEPLOYMENT": JSON.stringify(isNetlify ? "true" : "false") } },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     server: { entry: "server" },

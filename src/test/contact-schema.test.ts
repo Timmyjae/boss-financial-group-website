@@ -1,8 +1,9 @@
-import { afterEach, describe, it, expect, vi } from "vitest";
+import { beforeEach, afterEach, describe, it, expect, vi } from "vitest";
 import { contactSchema, contactRequestSchema } from "@/lib/contact-schema";
 import { notificationContent, saveEnquiry, sendNotification } from "@/lib/contact.server";
 
 const ok = { name: "Jane Doe", email: "jane@example.com", company: "Example Company", projectType: "CRM Implementation", budgetRange: "", message: "Hello" };
+beforeEach(() => { vi.stubEnv("NETLIFY", "true"); });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 describe("contact form rules", () => {
   it("requires name", () => expect(contactSchema.safeParse({ ...ok, name: " " }).success).toBe(false));
@@ -48,6 +49,54 @@ describe("email notification", () => {
     if (!call) throw new Error("Email request missing");
     const payload = JSON.parse(String(call[1].body));
     expect(payload).toMatchObject({ ...notificationContent(ok), reply_to: "jane@example.com", to: ["owner@example.com"] });
+    expect(String(call[0])).toBe("https://api.resend.com/emails");
+    expect(new Headers(call[1].headers).has("X-Connection-Api-Key")).toBe(false);
+  });
+  it("routes preview through the connector with the confirmed recipient and a per-enquiry idempotency key", async () => {
+    vi.stubEnv("NETLIFY", "false");
+    vi.stubEnv("NETLIFY_DEPLOYMENT", "false");
+    vi.stubEnv("RESEND_API_KEY", "test-connection-key");
+    vi.stubEnv("LOVABLE_API_KEY", "test-gateway-key");
+    vi.stubEnv("NOTIFY_TO_EMAIL", "adedoyinjuwon@gmail.com");
+    const mock = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => new Response('{"id":"test-message"}'));
+    vi.stubGlobal("fetch", mock);
+    expect(await sendNotification(ok, 1000, "test-enquiry")).toBe("sent");
+    const call = mock.mock.calls[0];
+    if (!call) throw new Error("Missing notification request");
+    expect(call[0]).toBe("https://connector-gateway.lovable.dev/resend/emails");
+    const headers = new Headers(call[1]?.headers);
+    expect(headers.get("Authorization")).toBe("Bearer test-gateway-key");
+    expect(headers.get("X-Connection-Api-Key")).toBe("test-connection-key");
+    expect(headers.get("Idempotency-Key")).toBe("contact-test-enquiry");
+    expect(JSON.parse(String(call[1]?.body))).toMatchObject({ to: ["adedoyinjuwon@gmail.com"], from: "BOSS Website <onboarding@resend.dev>" });
+  });
+  it("never falls back to the direct API when preview gateway credentials are absent", async () => {
+    vi.stubEnv("NETLIFY", "false"); vi.stubEnv("NETLIFY_DEPLOYMENT", "false");
+    vi.stubEnv("LOVABLE_API_KEY", ""); vi.stubEnv("RESEND_API_KEY", "connection-key"); vi.stubEnv("NOTIFY_TO_EMAIL", "adedoyinjuwon@gmail.com");
+    const mock = vi.fn(); vi.stubGlobal("fetch", mock);
+    expect(await sendNotification(ok)).toBe("not_configured");
+    expect(mock).not.toHaveBeenCalled();
+  });
+  it("uses direct Resend on a Netlify build even without NETLIFY at runtime", async () => {
+    vi.stubEnv("NETLIFY", ""); vi.stubEnv("NETLIFY_DEPLOYMENT", "true");
+    vi.stubEnv("LOVABLE_API_KEY", ""); vi.stubEnv("RESEND_API_KEY", "raw-test-key"); vi.stubEnv("NOTIFY_TO_EMAIL", "adedoyinjuwon@gmail.com");
+    const mock = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => new Response('{"id":"netlify-test"}'));
+    vi.stubGlobal("fetch", mock);
+    expect(await sendNotification(ok)).toBe("sent");
+    const call = mock.mock.calls[0];
+    if (!call) throw new Error("Missing direct notification request");
+    expect(call[0]).toBe("https://api.resend.com/emails");
+    expect(new Headers(call[1]?.headers).get("Authorization")).toBe("Bearer raw-test-key");
+    expect(new Headers(call[1]?.headers).has("X-Connection-Api-Key")).toBe(false);
+  });
+  it("fails safely on timeout while not logging credentials or provider bodies", async () => {
+    vi.stubEnv("RESEND_API_KEY", "private-test-key"); vi.stubEnv("NOTIFY_TO_EMAIL", "adedoyinjuwon@gmail.com");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal("fetch", async () => { throw new Error("private-test-key"); });
+    expect(await sendNotification(ok)).toBe("failed");
+    expect(log).toHaveBeenCalledWith("Contact notification request failed");
+    expect(JSON.stringify(log.mock.calls)).not.toContain("private-test-key");
+    log.mockRestore();
   });
 });
 
