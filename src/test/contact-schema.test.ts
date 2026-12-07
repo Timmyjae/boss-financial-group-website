@@ -2,44 +2,46 @@ import { beforeEach, afterEach, describe, it, expect, vi } from "vitest";
 import { contactSchema, contactRequestSchema } from "@/lib/contact-schema";
 import { notificationContent, saveEnquiry, sendNotification } from "@/lib/contact.server";
 
-const ok = { name: "Jane Doe", email: "jane@example.com", company: "Example Company", projectType: "CRM Implementation", budgetRange: "", message: "Hello" };
+const ok = { name: "Jane Doe", email: "jane@example.com", subject: "Planning advice", message: "Hello" };
 beforeEach(() => { vi.stubEnv("NETLIFY", "true"); });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+
 describe("contact form rules", () => {
-  it("requires name", () => expect(contactSchema.safeParse({ ...ok, name: " " }).success).toBe(false));
-  it("requires a valid email", () => expect(contactSchema.safeParse({ ...ok, email: "nope" }).success).toBe(false));
-  it("requires company", () => expect(contactSchema.safeParse({ ...ok, company: " " }).success).toBe(false));
-  it("limits company to 150 characters", () => expect(contactSchema.safeParse({ ...ok, company: "a".repeat(151) }).success).toBe(false));
-  it("requires project type", () => expect(contactSchema.safeParse({ ...ok, projectType: "" }).success).toBe(false));
-  it.each(["CRM Implementation", "AI & Workflow Automation", "monday.com Development", "Airtable Systems", "AI Content Creation", "Digital Operations", "Other"])("accepts requested project type %s", (projectType) => expect(contactRequestSchema.parse({ ...ok, projectType }).projectType).toBe(projectType));
-  it("rejects unknown project types on the server", () => expect(contactRequestSchema.safeParse({ ...ok, projectType: "Unknown" }).success).toBe(false));
-  it("accepts an unanswered budget", () => expect(contactSchema.parse(ok).budgetRange).toBe(""));
-  it("accepts an omitted budget", () => { const { budgetRange, ...withoutBudget } = ok; expect(contactRequestSchema.safeParse(withoutBudget).success).toBe(true); });
-  it.each(["Under $5,000", "$5,000–$10,000", "$10,000–$25,000", "$25,000–$50,000", "$50,000+"])("accepts budget %s", (budgetRange) => expect(contactRequestSchema.parse({ ...ok, budgetRange }).budgetRange).toBe(budgetRange));
-  it("rejects invalid budget ranges", () => expect(contactRequestSchema.safeParse({ ...ok, budgetRange: "Unknown" }).success).toBe(false));
+  it("requires full name", () => expect(contactSchema.safeParse({ ...ok, name: " " }).success).toBe(false));
+  it("requires a valid email address", () => expect(contactSchema.safeParse({ ...ok, email: "nope" }).success).toBe(false));
+  it("accepts an empty subject", () => expect(contactSchema.parse({ ...ok, subject: "" }).subject).toBe(""));
+  it("accepts an omitted subject", () => { const { subject, ...withoutSubject } = ok; expect(contactRequestSchema.safeParse(withoutSubject).success).toBe(true); });
+  it("limits subject to 150 characters", () => expect(contactSchema.safeParse({ ...ok, subject: "a".repeat(151) }).success).toBe(false));
   it("requires a message", () => expect(contactSchema.safeParse({ ...ok, message: "" }).success).toBe(false));
-  it("does not forward the retired subject", () => expect(contactRequestSchema.parse({ ...ok, subject: "old" })).not.toHaveProperty("subject"));
+  it("does not forward removed fields", () => {
+    const parsed = contactRequestSchema.parse({ ...ok, company: "Example", projectType: "Other", budgetRange: "$50,000+" });
+    expect(parsed).not.toHaveProperty("company");
+    expect(parsed).not.toHaveProperty("projectType");
+    expect(parsed).not.toHaveProperty("budgetRange");
+  });
 });
 
 describe("email notification", () => {
-  it("includes all six values in plain text and escaped HTML", () => {
-    const input = { ...ok, company: "A&B <Company>", projectType: "AI & Workflow Automation", budgetRange: "$10,000–$25,000", message: "<script>test</script>" };
+  it("includes all four values in plain text and escaped HTML", () => {
+    const input = { ...ok, name: "A&B <Name>", subject: "R&D <Planning>", message: "<script>test</script>" };
     const content = notificationContent(input);
     for (const value of Object.values(input)) expect(content.text).toContain(value);
-    expect(content.html).toContain("A&amp;B &lt;Company&gt;");
-    expect(content.html).toContain("AI &amp; Workflow Automation");
-    expect(content.html).toContain("$10,000–$25,000");
-    expect(content.html).toContain(input.name);
+    expect(content.html).toContain("A&amp;B &lt;Name&gt;");
+    expect(content.html).toContain("R&amp;D &lt;Planning&gt;");
     expect(content.html).toContain(input.email);
     expect(content.html).toContain("&lt;script&gt;test&lt;/script&gt;");
-    expect(content.subject).toBe("Website enquiry: AI & Workflow Automation");
+    expect(content.subject).toBe("Website enquiry: R&D <Planning>");
   });
-  it("marks an unanswered budget as not provided", () => expect(notificationContent(ok).text).toContain("Budget range: Not provided"));
+  it("marks an empty subject as no subject", () => {
+    const content = notificationContent({ ...ok, subject: "" });
+    expect(content.text).toContain("Subject: (no subject)");
+    expect(content.subject).toBe("Website enquiry: (no subject)");
+  });
   it("records not_configured when the email key is missing", async () => {
     vi.stubEnv("RESEND_API_KEY", "");
     expect(await sendNotification(ok)).toBe("not_configured");
   });
-  it("sends the six-field payload and reply address", async () => {
+  it("sends the four-field payload and reply address", async () => {
     vi.stubEnv("RESEND_API_KEY", "test-key"); vi.stubEnv("NOTIFY_TO_EMAIL", "owner@example.com");
     const mock = vi.fn(async () => new Response('{"id":"test"}', { status: 200 }));
     vi.stubGlobal("fetch", mock);
@@ -111,9 +113,12 @@ describe("save before email", () => {
       if (String(url).includes("rpc/")) return new Response("true", { headers: { "Content-Type": "application/json" } });
       return new Response(null, { status: 201 });
     });
-    expect(await saveEnquiry(ok)).toEqual({ saved: true, notification });
-    expect(calls[0]?.body).toMatchObject({ full_name: ok.name, email: ok.email, company: ok.company, project_type: ok.projectType, budget_range: null, message: ok.message });
-    expect(calls[0]?.body).not.toHaveProperty("subject");
+    expect(await saveEnquiry({ ...ok, subject: "" })).toEqual({ saved: true, notification });
+    expect(calls[0]?.body).toMatchObject({ full_name: ok.name, email: ok.email, subject: null, message: ok.message });
+    expect(calls[0]?.body).not.toHaveProperty("company");
+    expect(calls[0]?.body).not.toHaveProperty("project_type");
+    expect(calls[0]?.body).not.toHaveProperty("budget_range");
+    expect(calls.some((call) => call.url.includes("api.resend.com"))).toBe(notification === "failed");
     expect(calls.at(-1)?.body["_status"]).toBe(notification);
     expect(calls[0]?.url).toContain("contact_submissions");
   });

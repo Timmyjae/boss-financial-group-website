@@ -31,16 +31,14 @@ const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
 
 export function notificationContent(input: ContactInput) {
-  const budget = input.budgetRange || "Not provided";
+  const subject = input.subject || "(no subject)";
   const html = `<h2>New website enquiry</h2>
 <p><strong>Name:</strong> ${esc(input.name)}</p>
 <p><strong>Email:</strong> ${esc(input.email)}</p>
-<p><strong>Company:</strong> ${esc(input.company)}</p>
-<p><strong>Project type:</strong> ${esc(input.projectType)}</p>
-<p><strong>Budget range:</strong> ${esc(budget)}</p>
+<p><strong>Subject:</strong> ${esc(subject)}</p>
 <p><strong>Message:</strong></p><p style="white-space:pre-wrap">${esc(input.message)}</p>`;
-  const text = `New website enquiry\n\nName: ${input.name}\nEmail: ${input.email}\nCompany: ${input.company}\nProject type: ${input.projectType}\nBudget range: ${budget}\n\nMessage:\n${input.message}`;
-  return { subject: `Website enquiry: ${input.projectType}`, html, text };
+  const text = `New website enquiry\n\nName: ${input.name}\nEmail: ${input.email}\nSubject: ${subject}\n\nMessage:\n${input.message}`;
+  return { subject: `Website enquiry: ${subject}`, html, text };
 }
 
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/resend";
@@ -101,9 +99,7 @@ export async function saveEnquiry(input: ContactInput): Promise<{ saved: boolean
     notify_token: token,
     full_name: input.name,
     email: input.email,
-    company: input.company,
-    project_type: input.projectType,
-    budget_range: input.budgetRange || null,
+    subject: input.subject || null,
     message: input.message,
   });
   if (error) {

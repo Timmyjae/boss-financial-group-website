@@ -7,5 +7,6 @@
 - [x] Milestone 4: Contact page (approved)
 - [ ] Milestone 5: Cloud saving + environment-aware Resend sending verified in preview (provider accepted); delivery-log access needs Resend full_access or inbox confirmation; Netlify direct API configuration and live email test still required
 - [x] Contact field correction: six fields, safe migration, validation, storage and email payload verification
+- [ ] Restore BOSS contact form: exactly Full Name, Email Address, optional Subject and Message; preserve legacy columns, enquiries, security and notifications; preview/tests only
 - [ ] Milestone 6: SEO, accessibility, responsive refinements
 - [ ] Milestone 7: final Netlify deployment and live QA
